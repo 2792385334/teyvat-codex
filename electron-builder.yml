@@ -1,0 +1,39 @@
+# electron-builder 配置：提瓦特 · 七国志（Windows 桌面端）
+appId: com.teyvat.codex
+toolsets:
+  # 旧版 NSIS 3.0.4.1 + nsis-resources 3.4.1：electron-builder 新版默认工具链包不在国内镜像上
+  nsis: "0.0.0"
+productName: 提瓦特·七国志
+copyright: Copyright © 2026 Teyvat Codex
+directories:
+  output: release/desktop
+  buildResources: build
+files:
+  - dist/**/*
+  - desktop/**/*
+  - package.json
+  - "!**/*.map"
+  # 桌面壳不 require 任何第三方运行期模块（只用 electron 内置模块），
+  # 不需要把给网页打包用的 node_modules 再塞进安装包
+  - "!node_modules/**/*"
+asar: false
+compression: maximum
+win:
+  icon: build/icon.png
+  artifactName: TeyvatCodex-Setup-${version}.${ext}
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 提瓦特·七国志
+  installerLanguages:
+    - zh_CN
+  language: "2052"
+  uninstallDisplayName: 提瓦特·七国志
+  deleteAppDataOnUninstall: false

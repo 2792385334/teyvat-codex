@@ -1,0 +1,201 @@
+/* ──────────────────────────────────────────────────────────────
+   七神立绘 × Spine 动态立绘 自动交替
+   - 过渡节奏与 useArchonShowcase.js 的 ARCHON_TIMING 对应
+   - 代表神卡（.featured-stage）与角色档案（.cd-visual）共用同一套
+     交叉溶解、焦点呼吸、元素辉光和静态立绘取景参数
+   ────────────────────────────────────────────────────────────── */
+:root {
+  /* 两层同用一条缓动：透明度互补，交叉溶解的任意时刻两层之和恒为 1，不闪底 */
+  --archon-xfade: 1100ms;
+  --archon-xfade-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --archon-settle: cubic-bezier(0.16, 0.84, 0.24, 1);
+  /* 「焦点呼吸」：隐藏层略微放大，亮起时回到正常取景 */
+  --archon-pull: 1.035;
+}
+
+/* 静态七神立绘层：透明度 + 焦点呼吸 + 每国取景（位置/放大/缩放原点/微调） */
+.archon-still,
+.archon-live {
+  position: absolute;
+  inset: 0;
+  will-change: opacity, scale;
+  transition:
+    opacity var(--archon-xfade) var(--archon-xfade-ease),
+    scale calc(var(--archon-xfade) + 480ms) var(--archon-settle);
+}
+
+.archon-still {
+  opacity: 1;
+  --still-pull: 1;
+  scale: calc(var(--still-zoom, 1) * var(--still-pull));
+  transform-origin: var(--still-origin, 50% 50%);
+  translate: var(--still-x, 0%) var(--still-y, 0%);
+}
+
+/* 动态 Spine 层：默认让位给静态立绘，舞台进入 is-spine 才淡入 */
+.archon-live {
+  opacity: 0;
+  --live-pull: var(--archon-pull);
+  scale: calc(var(--live-zoom, 1) * var(--live-pull));
+  transform-origin: var(--live-origin, 50% 50%);
+}
+
+.archon-stage.is-spine .archon-still {
+  opacity: 0;
+  --still-pull: var(--archon-pull);
+}
+.archon-stage.is-spine .archon-live {
+  opacity: 1;
+  --live-pull: 1;
+}
+
+/* 切换瞬间的一层元素色柔光：峰值只到 0.4 左右，把两张立绘的轮廓差化开 */
+.archon-bloom {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  background: radial-gradient(
+    52% 58% at 44% 47%,
+    color-mix(in srgb, var(--c-accent, #e9c46a) 56%, transparent),
+    transparent 72%
+  );
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.archon-stage.is-swapping .archon-bloom {
+  animation: archon-bloom 1.5s cubic-bezier(0.3, 0.05, 0.24, 1) both;
+}
+@keyframes archon-bloom {
+  0% {
+    opacity: 0;
+    scale: 0.82;
+  }
+  36% {
+    opacity: 0.42;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.14;
+  }
+}
+
+/* ── 静态七神立绘的取景（1200×600 官方插画）──────────────────
+   目标：让静态立绘里的人物与同一位神明的 Spine 立绘落在同一视觉中心、
+   同一高度；数值全部按 7 套立绘各自的人物位置校准。
+   pos     object-position（横向/纵向取景）
+   zoom    基准放大
+   origin  缩放锚点（对准人物重心）
+   x / y   额外平移（舞台宽高百分比） */
+.archon-still[data-still='card'][data-region='mondstadt'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1;
+  --still-origin: 50% 50%;
+  --still-x: 0%;
+  --still-y: 0%;
+}
+.archon-still[data-still='card'][data-region='liyue'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1;
+  --still-origin: 50% 50%;
+  --still-x: 0%;
+  --still-y: 0%;
+}
+.archon-still[data-still='card'][data-region='inazuma'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1;
+  --still-origin: 50% 50%;
+  --still-x: 0%;
+  --still-y: 0%;
+}
+.archon-still[data-still='card'][data-region='sumeru'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1.45;
+  --still-origin: 50% 66%;
+  --still-x: 7%;
+  --still-y: -9%;
+}
+.archon-still[data-still='card'][data-region='fontaine'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1.16;
+  --still-origin: 50% 58%;
+  --still-x: 0%;
+  --still-y: -8%;
+}
+.archon-still[data-still='card'][data-region='natlan'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1.25;
+  --still-origin: 50% 65%;
+  --still-x: 0%;
+  --still-y: -15%;
+}
+.archon-still[data-still='card'][data-region='snezhnaya'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1;
+  --still-origin: 50% 61%;
+  --still-x: 0%;
+  --still-y: -2%;
+}
+
+.archon-still[data-still='detail'][data-region='mondstadt'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1;
+  --still-origin: 50% 50%;
+  --still-x: 0%;
+  --still-y: 0%;
+}
+.archon-still[data-still='detail'][data-region='liyue'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1.04;
+  --still-origin: 50% 55%;
+  --still-x: 0%;
+  --still-y: -6%;
+}
+.archon-still[data-still='detail'][data-region='inazuma'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1.03;
+  --still-origin: 50% 55%;
+  --still-x: 0%;
+  --still-y: -2%;
+}
+.archon-still[data-still='detail'][data-region='sumeru'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1.54;
+  --still-origin: 50% 66%;
+  --still-x: -12%;
+  --still-y: -14%;
+}
+.archon-still[data-still='detail'][data-region='fontaine'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1;
+  --still-origin: 50% 50%;
+  --still-x: 0%;
+  --still-y: 0%;
+}
+.archon-still[data-still='detail'][data-region='natlan'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1.26;
+  --still-origin: 50% 65%;
+  --still-x: 0%;
+  --still-y: -13%;
+}
+.archon-still[data-still='detail'][data-region='snezhnaya'] {
+  --still-pos: 50% 50%;
+  --still-zoom: 1;
+  --still-origin: 50% 50%;
+  --still-x: 0%;
+  --still-y: -5%;
+}
+
+/* 减弱动态：不做焦点呼吸、不播光晕，直接呈现静态立绘 */
+@media (prefers-reduced-motion: reduce) {
+  .archon-still,
+  .archon-live {
+    transition: none;
+  }
+  .archon-bloom {
+    display: none;
+    animation: none !important;
+  }
+}

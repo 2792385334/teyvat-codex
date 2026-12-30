@@ -1,0 +1,40 @@
+{
+  "name": "yuanshen",
+  "private": true,
+  "version": "1.0.3",
+  "type": "module",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "icons": "node scripts/make-icons.mjs",
+    "desktop:dev": "electron .",
+    "desktop:build": "vite build && electron-builder --win --x64 --config electron-builder.yml",
+    "android:sync": "vite build && cap sync android",
+    "android:apk": "cd android && gradlew.bat assembleRelease"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans-sc": "^5.3.2",
+    "@fontsource/saira-condensed": "^5.3.1",
+    "@fontsource/zcool-qingke-huangyou": "^5.3.0",
+    "spine40": "npm:@esotericsoftware/spine-webgl@^4.0.31",
+    "spine41": "npm:@esotericsoftware/spine-webgl@^4.1.56",
+    "spine42": "npm:@esotericsoftware/spine-webgl@^4.2.43",
+    "vue": "^3.5.48",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.5"
+  },
+  "description": "提瓦特 · 七国志 —— 七国档案与路线地图（桌面端 / Android 封装）",
+  "author": "Teyvat Codex"
+}

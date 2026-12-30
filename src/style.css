@@ -1,0 +1,45 @@
+:root {
+  --bg: #0a0e13;
+  --panel: #10161d;
+  --line: #1d2530;
+  --line-2: #26303c;
+  --ink: #eef2f6;
+  --ink-dim: #8c98a6;
+  --ink-faint: #5a6572;
+  --radius: 14px;
+  --accent-2: #e9c46a;
+  /* 旧内核（无 color-mix）下混色编译结果读取的通道变量，与色值成对：
+     见 build/postcss-color-mix-legacy.mjs 与 src/utils/tones.js */
+  --accent-r: 233;
+  --accent-g: 196;
+  --accent-b: 106;
+  --accent-2-r: 233;
+  --accent-2-g: 196;
+  --accent-2-b: 106;
+  --ink-faint-r: 90;
+  --ink-faint-g: 101;
+  --ink-faint-b: 114;
+  --font-display: 'ZCOOL QingKe HuangYou', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-serif: var(--font-display);
+  --font-latin: 'Saira Condensed', 'Arial Narrow', sans-serif;
+  --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', system-ui, sans-serif;
+  color-scheme: dark;
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+::selection {
+  background: rgba(238, 242, 246, 0.16);
+}

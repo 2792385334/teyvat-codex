@@ -1,0 +1,1093 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   地区入场转场（从「世界巡礼」进入某国专题页）
+   结构：App.vue 挂载 <RegionArrival>（fixed 全屏、pointer-events:none，纯装饰不挡点击）。
+   · 所有主题共用同一时间轴（--dur: 1700ms）：0–10% 铺底 / 起手，10–44% 幕布停留（同时标徽入场），
+     44–88% 幕布退场（各主题用不同方向 / 形态「让开」），标徽 56–72% 退场。
+   · 主题只改「底色、幕布形态与退场方式、附加层、粒子」四件事，节奏与文字动效完全一致。
+   · 新增主题：在 data/regionArrival.js 的 ARRIVAL_THEMES 加一条，再在此处写 .arr--<theme> 即可。
+   ───────────────────────────────────────────────────────────────────────────── */
+
+.arr {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  contain: layout paint style;
+  --dur: 1700ms;
+  --a: #e9c46a;
+  --b: #f4f1ea;
+  /* 通道变量：旧内核 color-mix 编译（见 build/postcss-color-mix-legacy.mjs） */
+  --a-r: 233;
+  --a-g: 196;
+  --a-b: 106;
+  --b-r: 244;
+  --b-g: 241;
+  --b-b: 234;
+  --ease-r: cubic-bezier(0.2, 0.72, 0.2, 1);
+  font-family: var(--font-serif), serif;
+  color: #fff;
+  user-select: none;
+}
+
+.arr *,
+.arr *::before,
+.arr *::after {
+  box-sizing: border-box;
+}
+
+/* ── 通用底幕：0–40% 实底遮罩、54% 前淡出，保证任何主题在起手/换页的那几帧都不露旧页、不闪黑 ── */
+.arr__tint,
+.arr__veil,
+.arr__bits {
+  position: absolute;
+  inset: 0;
+}
+.arr__tint {
+  background: radial-gradient(90% 80% at 50% 45%, #3a3550 0%, #16142a 55%, #070610 100%);
+  opacity: 0;
+  animation: arr-tint var(--dur) linear both;
+}
+@keyframes arr-tint {
+  0% {
+    opacity: 0.96;
+  }
+  10% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 1;
+  }
+  54% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.arr__bits {
+  overflow: hidden;
+}
+
+/* ── 居中标徽：纹章 + 国名 + 题记，七国同一套入场 / 退场节奏 ── */
+.arr__mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  width: min(92vw, 760px);
+  text-align: center;
+  /* 不用独立的 translate: 属性：旧版 WebView 不识别，标徽会偏到右下；居中并入 transform，动画关键帧也带上 -50%,-50% */
+  transform: translate(-50%, -50%);
+  animation: arr-mark var(--dur) cubic-bezier(0.22, 0.7, 0.2, 1) both;
+  will-change: opacity, transform;
+}
+/* 标徽背后的柔和压暗：在草 / 水 / 冰这类亮心幕布上也保证白字清晰 */
+.arr__mark::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: -1;
+  width: min(116vw, 900px);
+  height: min(72vh, 520px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(3, 8, 12, 0.46), rgba(3, 8, 12, 0.24) 54%, transparent 100%);
+  pointer-events: none;
+}
+@keyframes arr-mark {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateY(18px) scale(0.94);
+  }
+  11% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translateY(0) scale(1);
+  }
+  46% {
+    opacity: 1;
+    transform: translate(-50%, -50%) translateY(0) scale(1);
+  }
+  62% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateY(-12px) scale(1.035);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translateY(-12px) scale(1.035);
+  }
+}
+.arr__crest {
+  display: block;
+  width: 62px;
+  height: 62px;
+  background: #fff;
+  opacity: 0.95;
+  -webkit-mask: var(--crest) center / contain no-repeat;
+  mask: var(--crest) center / contain no-repeat;
+  filter: drop-shadow(0 0 18px var(--a));
+  animation: arr-crest 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes arr-crest {
+  0% {
+    opacity: 0;
+    transform: rotate(-16deg) scale(0.55);
+  }
+  100% {
+    opacity: 0.95;
+    transform: rotate(0deg) scale(1);
+  }
+}
+.arr__titles {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.arr__en,
+.arr__name,
+.arr__rule,
+.arr__motto {
+  animation: arr-item 0.62s var(--ease-r) both;
+  animation-delay: calc(40ms + var(--i, 0) * 55ms);
+}
+.arr__en {
+  font-family: var(--font-latin), sans-serif;
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: color-mix(in srgb, #fff 74%, var(--a));
+  text-shadow: 0 1px 10px rgba(3, 8, 12, 0.5);
+}
+.arr__name {
+  font-family: var(--font-serif), serif;
+  font-weight: 700;
+  font-size: clamp(42px, 5.4vw, 76px);
+  line-height: 1.04;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #fff;
+  text-shadow:
+    0 2px 18px rgba(3, 8, 12, 0.62),
+    0 0 30px rgba(3, 8, 12, 0.4),
+    0 0 46px color-mix(in srgb, var(--a) 55%, transparent);
+}
+.arr__rule {
+  width: 132px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--a) 78%, #fff), transparent);
+}
+.arr__motto {
+  font-family: var(--font-serif), serif;
+  font-size: clamp(13px, 1.25vw, 16px);
+  line-height: 1.5;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 12px rgba(3, 8, 12, 0.68);
+}
+@keyframes arr-item {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── 粒子：统一由 --x/--y 起点、--dx/--dy 位移、--rot 旋转、--s 尺寸驱动，主题只换图形与配色 ── */
+.arr__p {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  width: var(--s, 12px);
+  height: var(--s, 12px);
+  margin: calc(var(--s, 12px) * -0.5) 0 0 calc(var(--s, 12px) * -0.5);
+  overflow: visible;
+  color: var(--b);
+  opacity: 0;
+  animation: arr-drift var(--pd, 1000ms) cubic-bezier(0.22, 0.58, 0.24, 1) var(--pdl, 0ms) both;
+  will-change: transform, opacity;
+}
+@keyframes arr-drift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.62);
+  }
+  14% {
+    opacity: var(--o, 0.8);
+    transform: translate3d(calc(var(--dx, 0px) * 0.08), calc(var(--dy, 0px) * 0.08), 0)
+      rotate(calc(var(--rot, 0deg) * 0.06)) scale(1);
+  }
+  78% {
+    opacity: var(--o, 0.8);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dx, 0px), var(--dy, 0px), 0) rotate(var(--rot, 0deg)) scale(0.9);
+  }
+}
+.arr__p--seed {
+  color: #fff;
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.65));
+}
+.arr__p--spark {
+  color: var(--b);
+}
+.arr__p--petal {
+  color: #f7a6c6;
+}
+.arr--electro .arr__p--petal:nth-of-type(3n) {
+  color: #d7bcff;
+}
+.arr--electro .arr__p--spark {
+  color: #efe2ff;
+}
+.arr__p--leaf {
+  color: color-mix(in srgb, var(--a) 78%, #fff);
+}
+.arr--dendro .arr__p--leaf:nth-of-type(4n) {
+  color: var(--b);
+}
+.arr__p--shard {
+  color: var(--a);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--a) 70%, transparent));
+}
+.arr--geo .arr__p--shard:nth-of-type(3n) {
+  color: #ffe9b8;
+}
+.arr--geo .arr__p--spark {
+  color: color-mix(in srgb, var(--a) 70%, #fff);
+}
+.arr__p--ember {
+  color: var(--b);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--b) 70%, transparent));
+}
+.arr--pyro .arr__p--ember:nth-of-type(3n) {
+  color: var(--a);
+}
+.arr--pyro .arr__p--spark {
+  color: #ffe2a8;
+}
+.arr__p--bubble {
+  color: #d2f0ff;
+}
+.arr--hydro .arr__p--spark {
+  color: #e4f7ff;
+}
+.arr__p--snow {
+  color: #f4fcff;
+  filter: drop-shadow(0 0 5px rgba(200, 240, 255, 0.7));
+}
+.arr__p--star {
+  color: var(--a);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--a) 65%, transparent));
+}
+.arr--veil .arr__p--star:nth-of-type(2n) {
+  color: #fff;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   风 · 蒙德：一阵风自左向右拂过，幕布带亮带被吹走，蒲公英絮随风而去
+   ════════════════════════════════════════════════════════════════════ */
+.arr--wind .arr__tint {
+  background: radial-gradient(120% 90% at 58% 42%, #2f7365 0%, #143a33 46%, #081715 100%);
+}
+.arr--wind .arr__veil {
+  inset: -12% -32%;
+  background:
+    radial-gradient(46% 70% at 58% 46%, rgba(255, 255, 255, 0.62) 0%, rgba(220, 248, 236, 0.25) 38%, transparent 70%),
+    linear-gradient(
+      102deg,
+      #0b1d1a 0%,
+      #123830 20%,
+      #25645a 38%,
+      #a8e6d3 48%,
+      #f2fff9 51%,
+      #8fd2bf 55%,
+      #235c50 68%,
+      #0f2c26 86%,
+      #081614 100%
+    );
+  transform: skewX(-10deg);
+  animation: arr-wind-veil var(--dur) cubic-bezier(0.34, 0.62, 0.2, 1) both;
+  will-change: transform;
+}
+@keyframes arr-wind-veil {
+  0% {
+    transform: translateX(-3%) skewX(-10deg);
+    opacity: 1;
+  }
+  36% {
+    transform: translateX(4%) skewX(-10deg);
+    opacity: 1;
+  }
+  44% {
+    transform: translateX(6%) skewX(-10deg);
+    opacity: 1;
+  }
+  86% {
+    transform: translateX(78%) skewX(-10deg);
+    opacity: 1;
+  }
+  96% {
+    transform: translateX(96%) skewX(-10deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateX(104%) skewX(-10deg);
+    opacity: 0;
+  }
+}
+.arr__gust {
+  position: absolute;
+  left: -45vw;
+  width: 190vw;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0) 6%,
+    rgba(255, 255, 255, 0.3) 28%,
+    rgba(255, 255, 255, 0.86) 48%,
+    rgba(255, 255, 255, 0.32) 64%,
+    transparent 92%
+  );
+  mix-blend-mode: screen;
+  animation: arr-gust var(--gd, 1000ms) cubic-bezier(0.3, 0.56, 0.24, 1) var(--gl, 0ms) both;
+  will-change: transform, opacity;
+}
+.arr__gust--1 {
+  top: 15%;
+  height: 130px;
+  --gd: 1040ms;
+  --gl: 80ms;
+  rotate: -7deg;
+}
+.arr__gust--2 {
+  top: 44%;
+  height: 220px;
+  --gd: 1180ms;
+  --gl: 170ms;
+}
+.arr__gust--3 {
+  top: 72%;
+  height: 150px;
+  --gd: 1120ms;
+  --gl: 260ms;
+  rotate: -5deg;
+}
+@keyframes arr-gust {
+  0% {
+    transform: translateX(-52vw) scale(0.7, 0.8);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  62% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translateX(92vw) scale(1.25, 1.05);
+    opacity: 0;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   岩 · 璃月：上下两道金色岩门合拢再向上下分开，中缝金线亮起，岩晶迸散、金尘上浮
+   ════════════════════════════════════════════════════════════════════ */
+.arr--geo .arr__tint {
+  background: radial-gradient(90% 70% at 50% 50%, #6a4a1c 0%, #2e200f 52%, #120d07 100%);
+}
+.arr--geo .arr__veil {
+  inset: 0;
+  background: radial-gradient(80% 60% at 50% 50%, #4a3415 0%, #1d1509 70%, #0c0904 100%);
+  animation: arr-geo-bg var(--dur) linear both;
+}
+@keyframes arr-geo-bg {
+  0%,
+  42% {
+    opacity: 1;
+  }
+  56%,
+  100% {
+    opacity: 0;
+  }
+}
+.arr--geo .arr__veil::before,
+.arr--geo .arr__veil::after {
+  content: '';
+  position: absolute;
+  left: -3%;
+  right: -3%;
+  height: 54%;
+  animation: arr-geo-top var(--dur) cubic-bezier(0.52, 0.06, 0.2, 1) both;
+  will-change: transform;
+}
+.arr--geo .arr__veil::before {
+  top: -2%;
+  background: linear-gradient(180deg, #1a130a 0%, #3d2c12 38%, #7d5a22 78%, #d9ae5c 94%, #ffe3a4 100%);
+  border-bottom: 1px solid rgba(255, 228, 160, 0.95);
+  box-shadow: 0 12px 38px rgba(224, 178, 92, 0.5);
+}
+.arr--geo .arr__veil::after {
+  bottom: -2%;
+  background: linear-gradient(0deg, #1a130a 0%, #3d2c12 38%, #7d5a22 78%, #d9ae5c 94%, #ffe3a4 100%);
+  border-top: 1px solid rgba(255, 228, 160, 0.95);
+  box-shadow: 0 -12px 38px rgba(224, 178, 92, 0.5);
+  animation-name: arr-geo-bot;
+}
+@keyframes arr-geo-top {
+  0% {
+    transform: translateY(-101%);
+  }
+  14%,
+  46% {
+    transform: translateY(0);
+  }
+  86%,
+  100% {
+    transform: translateY(-101%);
+  }
+}
+@keyframes arr-geo-bot {
+  0% {
+    transform: translateY(101%);
+  }
+  14%,
+  46% {
+    transform: translateY(0);
+  }
+  86%,
+  100% {
+    transform: translateY(101%);
+  }
+}
+.arr--geo .arr__seam {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 86vw;
+  height: 2px;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 227, 164, 0.85) 16%,
+    #fff6dc 50%,
+    rgba(255, 227, 164, 0.85) 84%,
+    transparent
+  );
+  box-shadow:
+    0 0 22px 4px rgba(255, 208, 120, 0.8),
+    0 0 90px 26px rgba(224, 178, 92, 0.42);
+  opacity: 0;
+  animation: arr-geo-seam var(--dur) linear both;
+  will-change: transform, opacity;
+}
+@keyframes arr-geo-seam {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(0.15);
+  }
+  9% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scaleX(0.7);
+  }
+  16%,
+  44% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scaleX(1);
+  }
+  58%,
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scaleX(1.35);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   雷 · 稻妻：紫电幕布自右掠向左，两道落雷折线 + 频闪，绯樱花瓣与雷尘斜掠
+   ════════════════════════════════════════════════════════════════════ */
+.arr--electro .arr__tint {
+  background: radial-gradient(90% 80% at 62% 34%, #4a2a8a 0%, #1d103f 52%, #090513 100%);
+}
+.arr--electro .arr__veil {
+  inset: -12% -28%;
+  background:
+    radial-gradient(50% 60% at 70% 30%, rgba(233, 214, 255, 0.55) 0%, rgba(183, 140, 240, 0.18) 45%, transparent 72%),
+    linear-gradient(
+      100deg,
+      #090614 0%,
+      #170d33 22%,
+      #33206a 42%,
+      #6a45bd 50%,
+      #2b1858 60%,
+      #130b28 80%,
+      #070510 100%
+    );
+  transform: skewX(9deg);
+  animation: arr-electro-veil var(--dur) cubic-bezier(0.36, 0.6, 0.2, 1) both;
+  will-change: transform, opacity;
+}
+@keyframes arr-electro-veil {
+  0% {
+    transform: translateX(4%) skewX(9deg);
+    opacity: 1;
+  }
+  38% {
+    transform: translateX(0) skewX(9deg);
+    opacity: 1;
+  }
+  44% {
+    transform: translateX(-2%) skewX(9deg);
+    opacity: 1;
+  }
+  86% {
+    transform: translateX(-74%) skewX(9deg);
+    opacity: 1;
+  }
+  96% {
+    transform: translateX(-92%) skewX(9deg);
+    opacity: 0.8;
+  }
+  100% {
+    transform: translateX(-100%) skewX(9deg);
+    opacity: 0;
+  }
+}
+.arr--electro .arr__bolts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.arr--electro .arr__bolt {
+  fill: none;
+  stroke: #f6efff;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  opacity: 0;
+  filter: drop-shadow(0 0 8px #d9c2ff) drop-shadow(0 0 22px #9a6bff);
+  animation: arr-bolt 620ms cubic-bezier(0.2, 0.6, 0.3, 1) both;
+}
+.arr--electro .arr__bolt--1 {
+  animation-delay: 90ms;
+}
+.arr--electro .arr__bolt--2 {
+  stroke-width: 2.2;
+  animation-delay: 360ms;
+}
+@keyframes arr-bolt {
+  0% {
+    stroke-dashoffset: 1400;
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  34% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+.arr--electro .arr__flash {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(
+    52% 46% at 62% 30%,
+    rgba(246, 238, 255, 0.96) 0%,
+    rgba(205, 170, 255, 0.62) 36%,
+    rgba(140, 90, 230, 0.18) 66%,
+    transparent 82%
+  );
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: arr-electro-flash 780ms linear 40ms both;
+}
+@keyframes arr-electro-flash {
+  0% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 1;
+  }
+  11% {
+    opacity: 0.12;
+  }
+  20% {
+    opacity: 0.92;
+  }
+  30% {
+    opacity: 0.08;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   草 · 须弥：生机自画面中心如花绽开铺满，再整片放大消散；两圈光环扩散、草叶外旋、光点上浮
+   ════════════════════════════════════════════════════════════════════ */
+.arr--dendro .arr__tint {
+  background: radial-gradient(80% 70% at 50% 48%, #6faa3a 0%, #2a5a2a 46%, #0b1a10 100%);
+}
+.arr--dendro .arr__veil {
+  inset: -16%;
+  background: radial-gradient(circle at 50% 50%, #f0ffcf 0%, #c3ea7c 12%, #7fb644 32%, #2c5e2b 60%, #0c1d11 100%);
+  animation: arr-dendro-veil var(--dur) cubic-bezier(0.24, 0.72, 0.22, 1) both;
+  will-change: transform, opacity, clip-path;
+}
+@keyframes arr-dendro-veil {
+  0% {
+    clip-path: circle(0% at 50% 50%);
+    transform: scale(1);
+    opacity: 1;
+  }
+  18% {
+    clip-path: circle(68% at 50% 50%);
+    transform: scale(1);
+    opacity: 1;
+  }
+  26% {
+    clip-path: circle(140% at 50% 50%);
+    opacity: 1;
+  }
+  50% {
+    clip-path: circle(140% at 50% 50%);
+    opacity: 1;
+    transform: scale(1);
+  }
+  88% {
+    clip-path: circle(140% at 50% 50%);
+    opacity: 0;
+    transform: scale(1.14);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+.arr--dendro .arr__ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  width: 34vmin;
+  height: 34vmin;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1.5px solid rgba(236, 255, 204, 0.85);
+  box-shadow:
+    0 0 26px rgba(190, 235, 120, 0.55),
+    inset 0 0 26px rgba(190, 235, 120, 0.35);
+  opacity: 0;
+  animation: arr-ring 1100ms cubic-bezier(0.2, 0.66, 0.24, 1) both;
+  will-change: transform, opacity;
+}
+.arr--dendro .arr__ring--1 {
+  animation-delay: 140ms;
+}
+.arr--dendro .arr__ring--2 {
+  width: 22vmin;
+  height: 22vmin;
+  border-color: rgba(226, 180, 92, 0.75);
+  animation-delay: 320ms;
+  animation-duration: 950ms;
+}
+@keyframes arr-ring {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.12);
+  }
+  16% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.5);
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   水 · 枫丹：潮水自下而上漫过画面、停驻后再向下退去，浪峰浅弧先行，水泡上浮
+   ════════════════════════════════════════════════════════════════════ */
+.arr--hydro .arr__tint {
+  background: radial-gradient(90% 80% at 50% 60%, #2a86c2 0%, #12497c 50%, #0a2947 100%);
+}
+.arr--hydro .arr__veil {
+  inset: auto 0 0 0;
+  top: -18vh;
+  height: 134vh;
+  border-radius: 50% 50% 0 0 / 16vh 16vh 0 0;
+  background: linear-gradient(180deg, #bff0ff 0%, #7fd2f4 2.2%, #3fa3dc 7%, #1d6ea9 18%, #0f3f6b 40%, #082340 70%, #04101f 100%);
+  animation: arr-hydro-veil var(--dur) cubic-bezier(0.38, 0.6, 0.22, 1) both;
+  will-change: transform;
+}
+@keyframes arr-hydro-veil {
+  0% {
+    transform: translateY(112vh);
+  }
+  20%,
+  46% {
+    transform: translateY(0);
+  }
+  62% {
+    transform: translateY(2vh);
+  }
+  94%,
+  100% {
+    transform: translateY(118vh);
+  }
+}
+.arr--hydro .arr__wave {
+  position: absolute;
+  left: -6%;
+  top: -18vh;
+  z-index: 1;
+  width: 112%;
+  height: 134vh;
+  border-radius: 50% 50% 0 0 / 16vh 16vh 0 0;
+  background: linear-gradient(180deg, rgba(228, 248, 255, 0.72) 0%, rgba(160, 225, 255, 0.4) 1.6%, rgba(96, 190, 245, 0.16) 5%, rgba(96, 190, 245, 0) 16%);
+  opacity: 0;
+  pointer-events: none;
+  animation: arr-wave var(--dur) cubic-bezier(0.38, 0.6, 0.22, 1) both;
+  will-change: transform, opacity;
+}
+.arr--hydro .arr__wave--1 {
+  animation-delay: 80ms;
+}
+.arr--hydro .arr__wave--2 {
+  left: 2%;
+  top: -12vh;
+  width: 96%;
+  height: 128vh;
+  animation-delay: 170ms;
+}
+@keyframes arr-wave {
+  0% {
+    transform: translateY(114vh);
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  22% {
+    transform: translateY(4vh);
+    opacity: 1;
+  }
+  46% {
+    transform: translateY(4vh);
+    opacity: 1;
+  }
+  62% {
+    transform: translateY(7vh);
+    opacity: 0.9;
+  }
+  96% {
+    transform: translateY(122vh);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(122vh);
+    opacity: 0;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   火 · 纳塔：赤色火幕自下升腾而起，火舌翻卷上舔，退场时整片向上掀走，余烬与火星升空
+   ════════════════════════════════════════════════════════════════════ */
+.arr--pyro .arr__tint {
+  background: radial-gradient(90% 80% at 50% 70%, #a8381f 0%, #4a1a12 50%, #170806 100%);
+}
+.arr--pyro .arr__veil {
+  inset: -6vh -2% auto;
+  height: 128vh;
+  border-radius: 0 0 50% 50% / 0 0 16vh 16vh;
+  background: linear-gradient(180deg, #200a07 0%, #4c160d 22%, #932c15 46%, #e25a25 68%, #ff9a3c 84%, #ffd166 94%, #fff0bf 100%);
+  animation: arr-pyro-veil var(--dur) cubic-bezier(0.42, 0.56, 0.24, 1) both;
+  will-change: transform;
+}
+@keyframes arr-pyro-veil {
+  0% {
+    transform: translateY(114vh);
+  }
+  20%,
+  46% {
+    transform: translateY(0);
+  }
+  60% {
+    transform: translateY(-5vh);
+  }
+  92%,
+  100% {
+    transform: translateY(-124vh);
+  }
+}
+.arr--pyro .arr__flame {
+  position: absolute;
+  bottom: -8vh;
+  z-index: 1;
+  border-radius: 50% 50% 42% 46% / 62% 58% 6% 5%;
+  background: radial-gradient(
+    50% 76% at 50% 100%,
+    rgba(255, 243, 196, 0.96) 0%,
+    rgba(255, 209, 102, 0.92) 16%,
+    rgba(246, 139, 60, 0.75) 40%,
+    rgba(242, 109, 79, 0.45) 62%,
+    rgba(242, 109, 79, 0) 86%
+  );
+  transform-origin: 50% 100%;
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  animation: arr-flame 1150ms cubic-bezier(0.3, 0.58, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+.arr__flame--1 {
+  left: 1%;
+  width: 22vw;
+  height: 74vh;
+  --sk: -5deg;
+  animation-delay: 60ms;
+}
+.arr__flame--2 {
+  left: 19%;
+  width: 17vw;
+  height: 58vh;
+  --sk: 4deg;
+  animation-delay: 150ms;
+}
+.arr__flame--3 {
+  left: 37%;
+  width: 24vw;
+  height: 84vh;
+  --sk: -2deg;
+  animation-delay: 100ms;
+}
+.arr__flame--4 {
+  left: 57%;
+  width: 18vw;
+  height: 62vh;
+  --sk: 6deg;
+  animation-delay: 210ms;
+}
+.arr__flame--5 {
+  right: 0;
+  width: 24vw;
+  height: 76vh;
+  --sk: -4deg;
+  animation-delay: 170ms;
+}
+@keyframes arr-flame {
+  0% {
+    opacity: 0;
+    transform: translateY(18vh) scale(0.7, 0.5) skewX(var(--sk, -4deg));
+  }
+  22% {
+    opacity: 1;
+  }
+  56% {
+    opacity: 0.95;
+    transform: translateY(-16vh) scale(1.05, 1.5) skewX(calc(var(--sk, -4deg) * -0.6));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-66vh) scale(0.72, 1.85) skewX(var(--sk, -4deg));
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   冰 · 至冬：冰蓝一闪结霜铺满，四角霜光压边；退场时冰幕自四周向中心收拢消融，雪花飘落
+   ════════════════════════════════════════════════════════════════════ */
+.arr--cryo .arr__tint {
+  background: radial-gradient(90% 80% at 50% 45%, #9fdfea 0%, #3f8296 44%, #0e2534 100%);
+}
+.arr--cryo .arr__veil {
+  inset: -2%;
+  background: radial-gradient(circle at 50% 46%, rgba(240, 252, 255, 0.96) 0%, rgba(176, 233, 244, 0.95) 20%, rgba(102, 180, 204, 0.96) 44%, rgba(38, 88, 114, 0.97) 72%, #0f2b3d 100%);
+  animation: arr-cryo-veil var(--dur) cubic-bezier(0.34, 0.62, 0.26, 1) both;
+  will-change: transform, opacity, clip-path;
+}
+@keyframes arr-cryo-veil {
+  0% {
+    opacity: 0;
+    transform: scale(1.12);
+    clip-path: inset(0 0 0 0 round 0%);
+  }
+  6% {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: inset(0 0 0 0 round 0%);
+  }
+  14%,
+  46% {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: inset(0 0 0 0 round 0%);
+  }
+  88% {
+    opacity: 0;
+    clip-path: inset(46% 46% 46% 46% round 26%);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(48% 48% 48% 48% round 26%);
+  }
+}
+.arr--cryo .arr__frost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(42% 38% at 0% 0%, rgba(226, 248, 255, 0.8) 0%, rgba(190, 235, 248, 0.35) 40%, transparent 72%),
+    radial-gradient(42% 38% at 100% 0%, rgba(226, 248, 255, 0.8) 0%, rgba(190, 235, 248, 0.35) 40%, transparent 72%),
+    radial-gradient(46% 42% at 0% 100%, rgba(226, 248, 255, 0.8) 0%, rgba(190, 235, 248, 0.35) 40%, transparent 72%),
+    radial-gradient(46% 42% at 100% 100%, rgba(226, 248, 255, 0.8) 0%, rgba(190, 235, 248, 0.35) 40%, transparent 72%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  animation: arr-frost var(--dur) ease both;
+}
+@keyframes arr-frost {
+  0% {
+    opacity: 0;
+  }
+  7%,
+  44% {
+    opacity: 1;
+  }
+  70%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   通用星幕（未知元素 / 新增地区的兜底）：靛紫星云铺满，四芒星闪动，整体放大淡出
+   ════════════════════════════════════════════════════════════════════ */
+.arr--veil .arr__veil {
+  inset: -4%;
+  background: radial-gradient(circle at 50% 48%, #48426b 0%, #221e40 42%, #0b091b 100%);
+  animation: arr-veil-fallback var(--dur) cubic-bezier(0.3, 0.64, 0.24, 1) both;
+  will-change: transform, opacity;
+}
+@keyframes arr-veil-fallback {
+  0% {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+  42% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  88% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ── 窄屏：标徽缩小、粒子略减重（保留全部主题） ── */
+@media (max-width: 820px) {
+  .arr__mark {
+    gap: 14px;
+  }
+  .arr__crest {
+    width: 46px;
+    height: 46px;
+  }
+  .arr__en {
+    font-size: 10px;
+    letter-spacing: 0.4em;
+    text-indent: 0.4em;
+  }
+  .arr__name {
+    font-size: clamp(36px, 10.5vw, 56px);
+    letter-spacing: 0.2em;
+    text-indent: 0.2em;
+  }
+  .arr__rule {
+    width: 96px;
+  }
+  .arr__motto {
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-indent: 0.2em;
+  }
+  .arr__gust--1 {
+    height: 90px;
+  }
+  .arr__gust--2 {
+    height: 140px;
+  }
+  .arr__gust--3 {
+    height: 100px;
+  }
+  .arr__flame--1 {
+    width: 34vw;
+  }
+  .arr__flame--2 {
+    left: 24%;
+    width: 26vw;
+  }
+  .arr__flame--3 {
+    left: 42%;
+    width: 36vw;
+  }
+  .arr__flame--4 {
+    left: 66%;
+    width: 26vw;
+  }
+  .arr__flame--5 {
+    width: 34vw;
+  }
+}
+
+/* ── 减弱动态：完全不播放转场（App 也不会挂载；这里再兜一层） ── */
+@media (prefers-reduced-motion: reduce) {
+  .arr {
+    display: none !important;
+  }
+}
+
+/* ── 旧版 WebView 兜底（Chromium < 111，不支持 color-mix）──
+   转场正中的国名用 ZCOOL 展示体，包内只有 400 字重；旧内核对 700 的“合成粗体”
+   会把字形挤成互相重叠的字块，这里退回 400 并用 0.035em 细描边补厚度。 */
+@supports not (color: color-mix(in srgb, #ffffff 50%, #000000)) {
+  .arr__name {
+    font-weight: 400;
+    -webkit-text-stroke: 0.035em currentColor;
+  }
+}

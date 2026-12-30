@@ -1,0 +1,12 @@
+{
+  "appId": "com.teyvat.codex",
+  "appName": "提瓦特·七国志",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0a0e13",
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}
